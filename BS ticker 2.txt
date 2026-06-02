@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ticker</title>
+
+<style>
+body {
+  margin: 0;
+  background: black;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+}
+
+.ticker {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 60px; /* slim bar for LS424 */
+  background: black;
+  border-top: 1px solid #222;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.track {
+  white-space: nowrap;
+  display: inline-block;
+  padding-left: 100%;
+  animation: scroll 22s linear infinite;
+  font-size: 26px;
+  color: white;
+}
+
+@keyframes scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-100%); }
+}
+
+.item {
+  margin-right: 50px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="ticker">
+  <div class="track" id="track">Loading...</div>
+</div>
+
+<script>
+
+// ---------------- WEATHER (Open-Meteo) ----------------
+async function getWeather() {
+  try {
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=42.49&longitude=-83.40&current_weather=true";
+    const res = await fetch(url);
+    const data = await res.json();
+    return `Weather: ${Math.round(data.current_weather.temperature)}°F`;
+  } catch {
+    return "Weather: N/A";
+  }
+}
+
+// ---------------- STOCK (SPY via Stooq) ----------------
+async function getStock() {
+  try {
+    const url = "https://stooq.com/q/l/?s=spy.us&f=sd2t2ohlcv&h&e=csv";
+    const res = await fetch(url);
+    const text = await res.text();
+    const rows = text.split("\n")[1].split(",");
+    return `SPY: $${parseFloat(rows[6]).toFixed(2)}`;
+  } catch {
+    return "SPY: N/A";
+  }
+}
+
+// ---------------- SPORTS (ESPN RSS headline) ----------------
+async function getSports() {
+  try {
+    const url = "https://www.espn.com/espn/rss/news";
+    const res = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(url));
+    const text = await res.text();
+
+    const match = text.match(/<title>(.*?)<\/title>/g);
+    if (match && match.length > 1) {
+      return "Sports: " + match[1].replace("<title>", "").replace("</title>", "");
+    }
+
+    return "Sports: ESPN updates";
+  } catch {
+    return "Sports: N/A";
+  }
+}
+
+// ---------------- TIME ----------------
+function getTime() {
+  return new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+}
+
+// ---------------- BUILD ----------------
+async function updateTicker() {
+  const weather = await getWeather();
+  const stock = await getStock();
+  const sports = await getSports();
+  const time = getTime();
+
+  const text =
+    `<span class="item">🕒 ${time}</span>` +
+    `<span class="item">${weather}</span>` +
+    `<span class="item">${stock}</span>` +
+    `<span class="item">${sports}</span>` +
+    `<span class="item">Wixom Display Active</span>`;
+
+  document.getElementById("track").innerHTML = text;
+}
+
+updateTicker();
+setInterval(updateTicker, 60000); // refresh data every 60s
+
+</script>
+
+</body>
+</html>
